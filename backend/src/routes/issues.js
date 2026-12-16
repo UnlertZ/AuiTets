@@ -7,13 +7,13 @@ import { authenticate, requirePerm } from '../auth.js';
 import { hasPerm } from '../permissions.js';
 import { canReportInArea, canModifyIssue, canDeleteIssue } from '../scope.js';
 import { imageUpload, saveImage } from '../upload.js';
-import { dayRangeToUtcBounds, resolvePeriod } from '../period.js';
+import { resolvePeriod } from '../period.js';
 
 export const issuesRouter = Router();
 issuesRouter.use(authenticate);
 
-export const SEVERITIES = ['low', 'medium', 'high', 'critical'];
-export const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
+const SEVERITIES = ['low', 'medium', 'high', 'critical'];
+const STATUSES = ['open', 'in_progress', 'resolved', 'closed'];
 
 export const BASE = `
   SELECT i.*, d.name AS department_name, a.name AS area_name,
@@ -79,7 +79,6 @@ const mapPhoto = (p, user) => ({
   phase: p.phase,
   url: fileUrl(p.blob_key),
   fileName: p.file_name,
-  caption: p.caption || '',
   uploadedBy: visibleName(p.uploader_name, p.uploader_role, user),
   createdAt: p.created_at,
 });
@@ -117,10 +116,6 @@ export function buildIssueFilter(q, user) {
       where.push('i.found_at >= ? AND i.found_at < ?');
       params.push(startIso, endIso);
     }
-  } else if (q.dateFrom || q.dateTo) {
-    const { fromIso, toIso } = dayRangeToUtcBounds(q.dateFrom, q.dateTo);
-    if (fromIso) { where.push('i.found_at >= ?'); params.push(fromIso); }
-    if (toIso) { where.push('i.found_at <= ?'); params.push(toIso); }
   }
   return { w: where.length ? `WHERE ${where.join(' AND ')}` : '', params };
 }
@@ -336,7 +331,7 @@ issuesRouter.delete('/:id', requirePerm('issue.delete'), ah(async (req, res) => 
 issuesRouter.post('/:id/photos', requirePerm('issue.edit'), imageUpload.array('files', 10), ah(async (req, res) => {
   const issue = await loadIssue(req.params.id);
   if (!canModifyIssue(req.user, issue)) throw new HttpError(403, 'คุณไม่มีสิทธิ์อัปโหลดรูปในรายการนี้');
-  const { phase, caption } = parse(z.object({ phase: z.enum(['before', 'after'], { message: 'phase ต้องเป็น before หรือ after' }), caption: optText(500) }), req.body);
+  const { phase } = parse(z.object({ phase: z.enum(['before', 'after'], { message: 'phase ต้องเป็น before หรือ after' }) }), req.body);
   if (!req.files?.length) throw new HttpError(400, 'กรุณาเลือกรูปภาพ');
 
   const created = [];
@@ -344,9 +339,9 @@ issuesRouter.post('/:id/photos', requirePerm('issue.edit'), imageUpload.array('f
     const key = await saveImage(`issues/${issue.id}/${phase}`, f);
     const id = crypto.randomUUID();
     await db.run(
-      `INSERT INTO issue_photos (id, issue_id, phase, blob_key, file_name, content_type, size_bytes, caption, uploaded_by, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [id, issue.id, phase, key, String(f.originalname || '').slice(0, 250), f.mimetype, f.size, caption ?? null, req.user.id, now()],
+      `INSERT INTO issue_photos (id, issue_id, phase, blob_key, file_name, content_type, size_bytes, uploaded_by, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [id, issue.id, phase, key, String(f.originalname || '').slice(0, 250), f.mimetype, f.size, req.user.id, now()],
     );
     created.push(id);
   }

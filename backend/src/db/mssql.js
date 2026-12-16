@@ -71,13 +71,16 @@ export async function createMssqlDb(cfg) {
     isUniqueViolation(e) {
       return e?.number === 2627 || e?.number === 2601;
     },
+    async hasTable(name) {
+      const r = await bind(pool.request(), [name]).query(
+        toNamed("SELECT 1 AS ok FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_SCHEMA IN ('dbo', SCHEMA_NAME()) AND TABLE_NAME = ?"),
+      );
+      return !!r.recordset?.[0];
+    },
     async migrate() {
       const script = fs.readFileSync(path.join(__dirname, 'schema.mssql.sql'), 'utf8');
       const batches = script.split(/^\s*GO\s*$/im).map((s) => s.trim()).filter(Boolean);
       for (const b of batches) await pool.request().batch(b);
-    },
-    async close() {
-      await pool.close();
     },
   };
 }

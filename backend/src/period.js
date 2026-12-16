@@ -67,24 +67,6 @@ export function resolvePeriod(period, value) {
   return { period: 'all', value: null, startIso: null, endIso: null };
 }
 
-export function dayRangeToUtcBounds(dateFrom, dateTo) {
-  let fromIso = null;
-  let toIso = null;
-  if (dateFrom && /^\d{4}-\d{2}-\d{2}$/.test(dateFrom)) {
-    const [y, m, d] = dateFrom.split('-').map(Number);
-    fromIso = fromBkk(y, m - 1, d).toISOString();
-  } else if (dateFrom) {
-    fromIso = String(dateFrom);
-  }
-  if (dateTo && /^\d{4}-\d{2}-\d{2}$/.test(dateTo)) {
-    const [y, m, d] = dateTo.split('-').map(Number);
-    toIso = new Date(fromBkk(y, m - 1, d).getTime() + DAY_MS - 1).toISOString();
-  } else if (dateTo) {
-    toIso = `${dateTo}T23:59:59.999Z`;
-  }
-  return { fromIso, toIso };
-}
-
 export function buildTrendBuckets(resolved, rangeOpt = '14d') {
   const map = new Map();
   let unit = 'day';

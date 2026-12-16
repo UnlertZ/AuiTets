@@ -38,15 +38,6 @@ CREATE TABLE dbo.users (
 );
 GO
 
--- Migration: users.email -> users.employee_id (employee code replaces e-mail)
-IF COL_LENGTH('dbo.users', 'email') IS NOT NULL AND COL_LENGTH('dbo.users', 'employee_id') IS NULL
-  EXEC sp_rename 'dbo.users.email', 'employee_id', 'COLUMN';
-GO
-
-IF EXISTS (SELECT 1 FROM dbo.users WHERE employee_id LIKE '%@%')
-  UPDATE dbo.users SET employee_id = UPPER(LEFT(employee_id, CHARINDEX('@', employee_id) - 1)) WHERE employee_id LIKE '%@%';
-GO
-
 IF OBJECT_ID(N'dbo.user_areas', N'U') IS NULL
 CREATE TABLE dbo.user_areas (
   user_id NVARCHAR(36) NOT NULL REFERENCES dbo.users(id),
@@ -81,22 +72,6 @@ CREATE TABLE dbo.issues (
 );
 GO
 
-IF COL_LENGTH('dbo.issues', 'submitted_by') IS NULL
-  ALTER TABLE dbo.issues ADD submitted_by NVARCHAR(36) NULL REFERENCES dbo.users(id);
-GO
-IF COL_LENGTH('dbo.issues', 'review_action') IS NULL
-  ALTER TABLE dbo.issues ADD review_action NVARCHAR(20) NULL;
-GO
-IF COL_LENGTH('dbo.issues', 'review_note') IS NULL
-  ALTER TABLE dbo.issues ADD review_note NVARCHAR(MAX) NULL;
-GO
-IF COL_LENGTH('dbo.issues', 'reviewed_by') IS NULL
-  ALTER TABLE dbo.issues ADD reviewed_by NVARCHAR(36) NULL REFERENCES dbo.users(id);
-GO
-IF COL_LENGTH('dbo.issues', 'reviewed_at') IS NULL
-  ALTER TABLE dbo.issues ADD reviewed_at NVARCHAR(32) NULL;
-GO
-
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = 'ix_issues_status' AND object_id = OBJECT_ID('dbo.issues'))
 CREATE INDEX ix_issues_status ON dbo.issues(status);
 GO
@@ -119,7 +94,6 @@ CREATE TABLE dbo.issue_photos (
   file_name NVARCHAR(260) NULL,
   content_type NVARCHAR(100) NULL,
   size_bytes INT NULL,
-  caption NVARCHAR(500) NULL,
   uploaded_by NVARCHAR(36) NOT NULL REFERENCES dbo.users(id),
   created_at NVARCHAR(32) NOT NULL
 );

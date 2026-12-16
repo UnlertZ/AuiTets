@@ -156,7 +156,6 @@ check('admin filtering role=developer sees empty', (await admin('GET', '/users?r
 const devUsers = (await dev('GET', '/users')).data.items;
 const devUser = devUsers.find((u) => u.role === 'developer');
 check('developer sees developer in user list', !!devUser);
-check('admin GET /users/:devId -> 404', (await admin('GET', `/users/${devUser.id}`)).status === 404);
 check('admin cannot see developer in assignable', !(await admin('GET', '/users/assignable')).data.items.some((u) => u.role === 'developer'));
 check('admin cannot assign issue to developer', (await admin('POST', '/issues', { title: 'assign dev test', severity: 'low', areaId: staffArea.id, assignedTo: devUser.id })).status === 403);
 check('supervisor cannot assign issue to developer', (await sup('PATCH', `/issues/${id}`, { assignedTo: devUser.id })).status === 403);

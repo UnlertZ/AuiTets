@@ -73,7 +73,6 @@ CREATE TABLE IF NOT EXISTS issue_photos (
   file_name TEXT,
   content_type TEXT,
   size_bytes INTEGER,
-  caption TEXT,
   uploaded_by TEXT NOT NULL REFERENCES users(id),
   created_at TEXT NOT NULL
 );

@@ -1,7 +1,7 @@
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { db } from './db/index.js';
+import { db, ensureSchema } from './db/index.js';
 import { storage } from './storage/index.js';
 
 const iso = (daysAgo, hour = 9) => {
@@ -46,17 +46,8 @@ const STANDARD_DEPARTMENTS = [
 ];
 
 export async function seed() {
-  // Legacy: the 'guest' role was removed; convert any existing guest accounts to staff.
-  await db.run("UPDATE users SET role = 'staff' WHERE role = 'guest'");
-
-  // Legacy demo accounts (migrated from e-mail logins) -> demo employee codes.
-  if (config.seed.demo) {
-    const legacy = { DEVELOPER: 'DEV001', ADMIN: 'ADM001', SUPERVISOR: 'SUP001', STAFF: 'EMP001', GUEST: 'EMP002' };
-    for (const [from, to] of Object.entries(legacy)) {
-      if (await db.get('SELECT id FROM users WHERE employee_id = ?', [from]) && !(await db.get('SELECT id FROM users WHERE employee_id = ?', [to]))) {
-        await db.run('UPDATE users SET employee_id = ? WHERE employee_id = ?', [to, from]);
-      }
-    }
+  if (!(await db.hasTable('users'))) {
+    await ensureSchema();
   }
 
   // Ensure standard company departments exist (seeded once; admins can edit/delete afterwards).
@@ -113,11 +104,10 @@ export async function seed() {
   const qaLab = await area(qa, 'ห้องปฏิบัติการ (Lab)');
   const qaDoc = await area(qa, 'ห้องเอกสาร/มาตรฐาน');
 
-  const dev = await mkUser(config.seed.developerId, 'ผู้พัฒนาระบบ', 'developer', config.seed.developerPassword);
+  await mkUser(config.seed.developerId, 'ผู้พัฒนาระบบ', 'developer', config.seed.developerPassword);
   const admin = await mkUser('ADM001', 'สมศรี แอดมิน', 'admin', 'Admin@12345');
   const sup = await mkUser('SUP001', 'สมชาย หัวหน้างาน', 'supervisor', 'Super@12345', qc);
   const staff = await mkUser('EMP001', 'สมหญิง พนักงาน', 'staff', 'Staff@12345', qc);
-  void dev; void admin;
   for (const a of [qcRoast, qcPack]) await db.run('INSERT INTO user_areas (user_id, area_id) VALUES (?, ?)', [staff, a]);
   for (const a of [qcRoast, qcPack, qcWh]) await db.run('INSERT INTO user_areas (user_id, area_id) VALUES (?, ?)', [sup, a]);
 

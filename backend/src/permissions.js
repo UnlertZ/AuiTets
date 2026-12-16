@@ -32,4 +32,3 @@ export const permissionsFor = (role) =>
     .map(([k]) => k);
 
 export const hasPerm = (role, perm) => !!PERMISSIONS[perm] && RANK[role] >= RANK[PERMISSIONS[perm].min];
-export const isAtLeast = (role, min) => RANK[role] >= RANK[min];

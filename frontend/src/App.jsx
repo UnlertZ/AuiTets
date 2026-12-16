@@ -29,7 +29,6 @@ export default function App() {
       <Route element={<Protected><Layout /></Protected>}>
         <Route index element={<Suspense fallback={<Spinner />}><Dashboard /></Suspense>} />
         <Route path="progress" element={<Working />} />
-        <Route path="work" element={<Working />} />
         <Route path="accounts" element={<Protected perm="user.view"><Accounts /></Protected>} />
         <Route path="profile" element={<Profile />} />
       </Route>

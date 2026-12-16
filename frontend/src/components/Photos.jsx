@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { compressImage } from '../constants.js';
 
-export function PhotoPicker({ onFiles, disabled, multiple = true, compact }) {
+export function PhotoPicker({ onFiles, disabled }) {
   const cam = useRef(null);
   const gal = useRef(null);
   const handle = async (e) => {
@@ -12,15 +12,15 @@ export function PhotoPicker({ onFiles, disabled, multiple = true, compact }) {
   return (
     <span style={{ display: 'inline-flex', gap: 6 }}>
       <input ref={cam} type="file" accept="image/*" capture="environment" hidden onChange={handle} />
-      <input ref={gal} type="file" accept="image/*" multiple={multiple} hidden onChange={handle} />
-      <button type="button" className="btn sm" disabled={disabled} onClick={() => cam.current.click()}>📷 {compact ? '' : 'ถ่ายรูป'}</button>
-      <button type="button" className="btn sm" disabled={disabled} onClick={() => gal.current.click()}>🖼️ {compact ? '' : 'เลือกรูป'}</button>
+      <input ref={gal} type="file" accept="image/*" multiple hidden onChange={handle} />
+      <button type="button" className="btn sm" disabled={disabled} onClick={() => cam.current.click()}>📷 ถ่ายรูป</button>
+      <button type="button" className="btn sm" disabled={disabled} onClick={() => gal.current.click()}>🖼️ เลือกรูป</button>
     </span>
   );
 }
 
 // Object-URL previews for files that are not uploaded yet
-export function usePreviews(files) {
+function usePreviews(files) {
   const [urls, setUrls] = useState([]);
   useEffect(() => {
     const u = files.map((f) => URL.createObjectURL(f));

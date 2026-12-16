@@ -10,7 +10,7 @@ export function ToastProvider({ children }) {
     setItems((s) => [...s, { id, kind, message }]);
     setTimeout(() => setItems((s) => s.filter((x) => x.id !== id)), 4000);
   }, []);
-  const api = { success: (m) => push('success', m), error: (m) => push('error', m), info: (m) => push('info', m) };
+  const api = { success: (m) => push('success', m), error: (m) => push('error', m) };
   return (
     <ToastCtx.Provider value={api}>
       {children}

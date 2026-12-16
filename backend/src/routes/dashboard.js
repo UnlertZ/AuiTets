@@ -10,7 +10,7 @@ dashboardRouter.use(authenticate, requirePerm('dashboard.view'));
 
 dashboardRouter.get('/', ah(async (req, res) => {
   const period = String(req.query.period || 'all').toLowerCase();
-  const range = String(req.query.range || (req.query.days ? `${req.query.days}d` : '14d'));
+  const range = String(req.query.range || '14d');
   const resolved = resolvePeriod(period, req.query.periodValue);
 
   const hasRange = !!(resolved.startIso && resolved.endIso);

@@ -45,24 +45,11 @@ export async function createSqliteDb({ file }) {
     isUniqueViolation(e) {
       return /UNIQUE constraint failed/i.test(e?.message || '');
     },
+    async hasTable(name) {
+      return !!raw.prepare("SELECT 1 AS ok FROM sqlite_master WHERE type = 'table' AND name = ?").get(name);
+    },
     async migrate() {
       raw.exec(fs.readFileSync(path.join(__dirname, 'schema.sqlite.sql'), 'utf8'));
-      // Migration: users.email -> users.employee_id (employee code replaces e-mail)
-      const cols = raw.prepare('PRAGMA table_info(users)').all().map((c) => c.name);
-      if (cols.includes('email') && !cols.includes('employee_id')) {
-        raw.exec('ALTER TABLE users RENAME COLUMN email TO employee_id');
-        raw.exec("UPDATE users SET employee_id = UPPER(substr(employee_id, 1, instr(employee_id, '@') - 1)) WHERE employee_id LIKE '%@%'");
-      }
-      // Migration: admin review / approval workflow columns on issues
-      const issueCols = raw.prepare('PRAGMA table_info(issues)').all().map((c) => c.name);
-      if (!issueCols.includes('submitted_by')) raw.exec('ALTER TABLE issues ADD COLUMN submitted_by TEXT REFERENCES users(id)');
-      if (!issueCols.includes('review_action')) raw.exec('ALTER TABLE issues ADD COLUMN review_action TEXT');
-      if (!issueCols.includes('review_note')) raw.exec('ALTER TABLE issues ADD COLUMN review_note TEXT');
-      if (!issueCols.includes('reviewed_by')) raw.exec('ALTER TABLE issues ADD COLUMN reviewed_by TEXT REFERENCES users(id)');
-      if (!issueCols.includes('reviewed_at')) raw.exec('ALTER TABLE issues ADD COLUMN reviewed_at TEXT');
-    },
-    async close() {
-      raw.close();
     },
   };
 }

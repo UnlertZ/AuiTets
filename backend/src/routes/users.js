@@ -19,13 +19,6 @@ async function areaMap() {
   return m;
 }
 
-// Supervisors may only see users of their own department. Non-developers never see developers.
-function assertCanView(actor, target) {
-  if (actor.role !== 'developer' && target.role === 'developer') throw new HttpError(404, 'ไม่พบผู้ใช้งาน');
-  if (RANK[actor.role] >= RANK.admin) return;
-  if (!actor.departmentId || target.department_id !== actor.departmentId) throw new HttpError(403, 'คุณไม่มีสิทธิ์ดูผู้ใช้งานนี้');
-}
-
 function assertCanManage(actor, target) {
   if (RANK[target.role] > RANK[actor.role]) throw new HttpError(403, 'ไม่สามารถจัดการผู้ใช้ที่มีสิทธิ์สูงกว่าคุณได้');
 }
@@ -72,14 +65,6 @@ usersRouter.get('/assignable', requirePerm('issue.assign'), ah(async (req, res) 
     rows = rows.filter((r) => RANK[r.role] >= RANK.admin || assigned.has(r.id) || (area && r.department_id === area.department_id && RANK[r.role] >= RANK.supervisor));
   }
   res.json({ items: rows.map((r) => ({ id: r.id, fullName: r.full_name, role: r.role, departmentName: r.department_name })) });
-}));
-
-usersRouter.get('/:id', requirePerm('user.view'), ah(async (req, res) => {
-  const row = await db.get(`${SELECT_USER} WHERE u.id = ?`, [req.params.id]);
-  if (!row) throw new HttpError(404, 'ไม่พบผู้ใช้งาน');
-  assertCanView(req.user, row);
-  const areas = await areaMap();
-  res.json({ user: publicUser(row, areas.get(row.id) || []) });
 }));
 
 const base = {
