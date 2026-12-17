@@ -39,7 +39,7 @@ function ensureReady() {
   return initPromise;
 }
 
-const getInitState = () => ({ ready, error: lastError });
+const getInitState = () => ({ ready, dbReady, storageReady, error: lastError });
 
 const app = createApp({ ensureReady, getInitState });
 // Bind the HTTP port immediately so Azure App Service Free (F1) does not 503 while SQL/Blob wakes up.

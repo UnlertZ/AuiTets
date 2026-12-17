@@ -18,7 +18,7 @@ import { filesRouter } from './routes/files.js';
 import { systemRouter, metaRouter } from './routes/system.js';
 import { exportRouter } from './routes/export.js';
 
-export function createApp({ ensureReady = async () => {}, getInitState = () => ({ ready: true, error: null }) } = {}) {
+export function createApp({ ensureReady = async () => {}, getInitState = () => ({ ready: true, dbReady: true, storageReady: true, error: null }) } = {}) {
   const app = express();
   app.set('trust proxy', 1); // Azure App Service sits behind a proxy
   app.use(helmet({
@@ -36,20 +36,32 @@ export function createApp({ ensureReady = async () => {}, getInitState = () => (
   app.use(express.json({ limit: '1mb' }));
   app.use(cookieParser());
 
-  app.get('/api/health', async (_req, res) => {
+  app.get('/api/health', async (req, res) => {
     const state = getInitState();
     if (!state.ready) {
-      ensureReady().catch(() => {});
+      if (!state.error || req.query.retry === '1') ensureReady().catch(() => {});
+      let dbOk = false;
+      if (state.dbReady) {
+        try { await db.get('SELECT 1 AS ok'); dbOk = true; } catch { dbOk = false; }
+      }
       return res.status(503).json({
         status: state.error ? 'degraded' : 'starting',
         db: 'azure',
         storage: 'azure',
+        dbOk,
+        storageOk: Boolean(state.storageReady),
       });
     }
     let dbOk = true; let storageOk = true;
     try { await db.get('SELECT 1 AS ok'); } catch { dbOk = false; }
     try { await storage.ping(); } catch { storageOk = false; }
-    res.status(dbOk && storageOk ? 200 : 503).json({ status: dbOk && storageOk ? 'ok' : 'degraded', db: db.provider, storage: storage.provider });
+    res.status(dbOk && storageOk ? 200 : 503).json({
+      status: dbOk && storageOk ? 'ok' : 'degraded',
+      db: db.provider,
+      storage: storage.provider,
+      dbOk,
+      storageOk,
+    });
   });
 
   app.use('/api', async (_req, res, next) => {

@@ -34,6 +34,16 @@ const qs = (params) => {
 };
 
 export const api = {
+  health: async (retry = false) => {
+    try {
+      const res = await fetch(`${BASE}/health${retry ? '?retry=1' : ''}`, { credentials: 'include' });
+      const data = await res.json().catch(() => null);
+      if (!data) return { status: 'degraded', dbOk: false, storageOk: false };
+      return { status: data.status || 'degraded', dbOk: !!data.dbOk, storageOk: !!data.storageOk };
+    } catch {
+      return { status: 'degraded', dbOk: false, storageOk: false };
+    }
+  },
   get: (url, params) => request('GET', url + qs(params)),
   post: (url, body) => request('POST', url, body ?? {}),
   patch: (url, body) => request('PATCH', url, body),

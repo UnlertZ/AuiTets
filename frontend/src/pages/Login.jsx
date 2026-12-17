@@ -5,6 +5,9 @@ import { useAuth } from '../auth.jsx';
 import heroImg from '../assets/login-hero.jpg';
 import logoImg from '../assets/jde-peets-logo.png';
 
+const statusDot = (ok, status) => (ok ? 'ok' : status === 'checking' || status === 'starting' ? 'warn' : 'bad');
+const statusText = (ok, status) => (ok ? 'เชื่อมต่ออยู่' : status === 'checking' || status === 'starting' ? 'กำลังตรวจสอบ...' : 'ไม่ได้เชื่อมต่อ');
+
 export default function Login({ mode }) {
   const isReg = mode === 'register';
   const { login, register } = useAuth();
@@ -15,7 +18,39 @@ export default function Login({ mode }) {
   const [done, setDone] = useState(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [conn, setConn] = useState({ status: 'checking', dbOk: false, storageOk: false });
+  const [checking, setChecking] = useState(false);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+
+  useEffect(() => {
+    let alive = true;
+    let timer;
+    let attempts = 0;
+
+    const poll = async (retry) => {
+      const h = await api.health(retry);
+      if (!alive) return;
+      setConn(h);
+      if (h.status === 'starting' && attempts < 20) {
+        attempts += 1;
+        timer = setTimeout(() => poll(false), 3000);
+      }
+    };
+
+    poll(true);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, []);
+
+  const recheck = async () => {
+    setChecking(true);
+    setConn((prev) => ({ ...prev, status: 'checking' }));
+    const h = await api.health(true);
+    setConn(h);
+    setChecking(false);
+  };
 
   useEffect(() => {
     setError('');
@@ -63,6 +98,27 @@ export default function Login({ mode }) {
 
   return (
     <div className="auth-wrap">
+      <div className="auth-status" role="status" aria-live="polite">
+        <span className="auth-status-item">
+          <span className={`dot ${statusDot(conn.dbOk, conn.status)}`} />
+          Database: <b>{statusText(conn.dbOk, conn.status)}</b>
+        </span>
+        <span className="auth-status-sep" aria-hidden="true">·</span>
+        <span className="auth-status-item">
+          <span className={`dot ${statusDot(conn.storageOk, conn.status)}`} />
+          Blob: <b>{statusText(conn.storageOk, conn.status)}</b>
+        </span>
+        <button
+          type="button"
+          className="auth-status-refresh"
+          onClick={recheck}
+          disabled={checking}
+          title="ตรวจสอบการเชื่อมต่ออีกครั้ง"
+          aria-label="ตรวจสอบการเชื่อมต่ออีกครั้ง"
+        >
+          ↻
+        </button>
+      </div>
       <section className="auth-hero">
         <img className="auth-hero-img" src={heroImg} alt="" />
         <div className="auth-hero-scrim" />
