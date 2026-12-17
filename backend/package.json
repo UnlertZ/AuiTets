@@ -25,6 +25,6 @@
         "dev": "node --watch src/server.js"
     },
     "engines": {
-        "node": ">=22.5"
+        "node": ">=20"
     }
 }

@@ -1,4 +1,4 @@
-// Azure SQL Database / SQL Server adapter (same interface as sqlite.js).
+// Azure SQL Database / SQL Server adapter.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

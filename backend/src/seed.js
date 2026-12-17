@@ -84,7 +84,7 @@ export async function seed() {
     return;
   }
 
-  // ---- Demo data (local development) ----
+  // ---- Demo data (when SEED_DEMO=true) ----
   const dept = async (name, description) => {
     const id = crypto.randomUUID();
     await db.run('INSERT INTO departments (id, name, description, created_at, updated_at) VALUES (?, ?, ?, ?, ?)', [id, name, description, t, t]);

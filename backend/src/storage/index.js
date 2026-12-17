@@ -1,15 +1,10 @@
 import { config } from '../config.js';
+import { createAzureStorage } from './azure.js';
 
-// Switch provider via STORAGE_PROVIDER=local|azure
+// Azure Blob Storage (private container; files are streamed through the API).
 export let storage;
 
 export async function initStorage() {
-  if (config.storageProvider === 'azure') {
-    const { createAzureStorage } = await import('./azure.js');
-    storage = await createAzureStorage(config.azureBlob);
-  } else {
-    const { createLocalStorage } = await import('./local.js');
-    storage = createLocalStorage({ dir: config.local.uploadDir });
-  }
+  storage = await createAzureStorage(config.azureBlob);
   return storage;
 }

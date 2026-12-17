@@ -42,8 +42,8 @@ export function createApp({ ensureReady = async () => {}, getInitState = () => (
       ensureReady().catch(() => {});
       return res.status(503).json({
         status: state.error ? 'degraded' : 'starting',
-        db: config.dbProvider,
-        storage: config.storageProvider,
+        db: 'azure',
+        storage: 'azure',
       });
     }
     let dbOk = true; let storageOk = true;

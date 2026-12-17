@@ -22,15 +22,7 @@ export const config = {
   clientOrigin: process.env.CLIENT_ORIGIN || 'http://localhost:5173',
   maxUploadMb: Number(process.env.MAX_UPLOAD_MB || 10),
 
-  // ---- Provider switch: 'local' (dev) | 'azure' (Azure SQL / Azure Blob) ----
-  dbProvider: (process.env.DB_PROVIDER || 'local').toLowerCase(),
-  storageProvider: (process.env.STORAGE_PROVIDER || 'local').toLowerCase(),
-
-  local: {
-    sqliteFile: path.resolve(backendRoot, process.env.LOCAL_SQLITE_FILE || 'data/qcqa.db'),
-    uploadDir: path.resolve(backendRoot, process.env.LOCAL_UPLOAD_DIR || 'data/uploads'),
-  },
-
+  // ---- Azure SQL & Azure Blob Storage ----
   azureSql: {
     connectionString: process.env.AZURE_SQL_CONNECTION_STRING || '',
     server: process.env.AZURE_SQL_SERVER || '',
@@ -47,9 +39,9 @@ export const config = {
   },
 
   seed: {
-    demo: bool(process.env.SEED_DEMO, !isProd),
-    developerId: process.env.INITIAL_DEVELOPER_ID || (isProd ? '' : 'DEV001'),
-    developerPassword: process.env.INITIAL_DEVELOPER_PASSWORD || (isProd ? '' : 'Dev@12345'),
+    demo: bool(process.env.SEED_DEMO, false),
+    developerId: process.env.INITIAL_DEVELOPER_ID || '',
+    developerPassword: process.env.INITIAL_DEVELOPER_PASSWORD || '',
   },
 };
 
@@ -57,6 +49,4 @@ export function assertConfig() {
   if (!config.jwtSecret || config.jwtSecret.length < 16) {
     throw new Error('JWT_SECRET must be set (>= 16 chars) in production');
   }
-  if (!['local', 'azure'].includes(config.dbProvider)) throw new Error(`Invalid DB_PROVIDER: ${config.dbProvider}`);
-  if (!['local', 'azure'].includes(config.storageProvider)) throw new Error(`Invalid STORAGE_PROVIDER: ${config.storageProvider}`);
 }

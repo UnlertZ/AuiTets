@@ -1,7 +1,7 @@
 # QC/QA Issue Tracker
 
 เว็บแอปสำหรับแผนก QC/QA — บันทึกปัญหาหน้างานพร้อมรูป **Before / After** แบ่งตาม **แผนก › พื้นที่**
-Frontend: React (Vite) · Backend: Node.js (Express) · ช่วงพัฒนาเก็บข้อมูลในเครื่อง และสลับไปใช้ **Azure SQL + Azure Blob Storage** ได้ด้วย environment variable
+Frontend: React (Vite) · Backend: Node.js (Express) · Database: **Azure SQL Database** · Storage: **Azure Blob Storage**
 
 ## หน้าจอ
 
@@ -31,73 +31,49 @@ Frontend: React (Vite) · Backend: Node.js (Express) · ช่วงพัฒน
 กฎสำคัญ: แอดมินกำหนดสิทธิ์ได้ไม่สูงกว่าตนเอง · ผู้ที่ไม่ใช่ผู้พัฒนาจะมองไม่เห็นบัญชีผู้พัฒนา และมอบหมายงานให้ผู้พัฒนาไม่ได้ · ต้องมีรูป After อย่างน้อย 1 รูป และกรอกรายละเอียดการแก้ไขก่อนส่งงาน (สถานะ "รอตรวจสอบ") · เฉพาะแอดมินขึ้นไปที่สามารถตรวจสอบและอนุมัติปิดงาน หรือส่งกลับไปแก้ใหม่พร้อมระบุเหตุผล · สิทธิ์ถูกตรวจที่ backend ทุก request (ไม่ใช่แค่ซ่อนเมนู)
 นิยามสิทธิ์อยู่ที่ `backend/src/permissions.js` และขอบเขตพื้นที่ที่ `backend/src/scope.js`
 
-## เริ่มใช้งาน (Local)
+## สถาปัตยกรรมบน Azure
 
-ต้องใช้ Node.js ≥ 22.5 (ใช้ `node:sqlite` ในตัว ไม่ต้อง compile)
+```
+routes ──► db      (mssql.js  → Azure SQL Database + db/schema.mssql.sql)
+routes ──► storage (azure.js  → Azure Blob Storage container แบบ private)
+```
+
+- Schema อยู่ที่ `backend/src/db/schema.mssql.sql` — รันอัตโนมัติตอน start (idempotent)
+- ID เป็น UUID และเวลาเป็น ISO string ที่สร้างจาก app
+- รูปภาพเก็บแบบ private ใน Azure Blob container และ stream ผ่าน `/api/files/...` หลังตรวจ login
+
+## การรันพัฒนาในเครื่อง (ต่อ Azure)
+
+ต้องใช้ Node.js ≥ 20:
 
 ```powershell
 npm install
-copy backend\.env.example backend\.env      # แก้ JWT_SECRET ตามต้องการ
+copy backend\.env.example backend\.env      # ใส่ค่า Azure SQL / Azure Blob และ JWT_SECRET
 npm run dev                                  # API :4000  +  Web :5173
 ```
 
-เปิด http://localhost:5173 — ครั้งแรกระบบสร้างข้อมูลตัวอย่าง (`SEED_DEMO=true`):
-
-| สิทธิ์ | รหัสพนักงาน | รหัสผ่าน |
-|---|---|---|
-| ผู้พัฒนา | DEV001 | Dev@12345 |
-| แอดมิน | ADM001 | Admin@12345 |
-| หัวหน้างาน (QC) | SUP001 | Super@12345 |
-| พนักงาน (QC: ห้องคั่ว, บรรจุ) | EMP001 | Staff@12345 |
-
-ข้อมูล local อยู่ที่ `backend/data/` (`qcqa.db` และ `uploads/`) — ลบโฟลเดอร์นี้เพื่อเริ่มใหม่
-
+เปิด http://localhost:5173 — หากต้องการสร้างข้อมูลตัวอย่างให้ตั้ง `SEED_DEMO=true` ชั่วคราว
 ทดสอบ API อัตโนมัติ (ต้องรัน server ก่อน): `npm run test:smoke`
 
-## สถาปัตยกรรมที่รองรับการสลับ Local ⇄ Azure
+## Deploy ขึ้น Microsoft Azure App Service (รองรับแผนฟรี F1 + Azure SQL Free Offer)
 
-```
-routes ──► db (interface: all/get/run/batch/paginate)
-              ├─ sqlite.js  (DB_PROVIDER=local)
-              └─ mssql.js   (DB_PROVIDER=azure → Azure SQL)
-routes ──► storage (interface: put/get/remove/ping)
-              ├─ local.js   (STORAGE_PROVIDER=local → backend/data/uploads)
-              └─ azure.js   (STORAGE_PROVIDER=azure → Blob container แบบ private)
-```
-
-- Schema มี 2 ไฟล์ที่เทียบเท่ากัน: `db/schema.sqlite.sql` และ `db/schema.mssql.sql` — รันอัตโนมัติตอน start (idempotent)
-- ID เป็น UUID และเวลาเป็น ISO string ที่สร้างจาก app จึงไม่ติดความต่างของ SQL แต่ละ dialect
-- รูปภาพเป็น private; frontend เรียก `/api/files/...` ซึ่งตรวจ login แล้ว stream ให้ (ใช้เหมือนกันทั้ง local และ Azure)
-
-## ย้ายขึ้น Microsoft Azure
-
-1. **Azure SQL Database** — สร้าง SQL server + database (เช่น tier Basic/Serverless) → เปิด Firewall ให้ App Service เข้าถึงได้ (Allow Azure services)
+1. **Azure SQL Database** — สร้าง SQL server + database (ใช้แผน **Azure SQL Free Offer** ได้) → เปิด Firewall ให้ App Service เข้าถึงได้ (Allow Azure services)
 2. **Storage Account** — สร้าง Storage account (container `qcqa-photos` จะถูกสร้างอัตโนมัติแบบ private)
-3. **App Service (Linux, Node 22/24)** — Build และ deploy ทั้งโปรเจกต์ (backend เสิร์ฟ frontend ที่ build แล้วให้ ไม่ต้องแยก host และไม่มีปัญหา CORS):
-   ```powershell
-   npm install
-   npm run build          # สร้าง frontend/dist
-   # deploy ทั้งโฟลเดอร์ (ไม่รวม node_modules/data) เช่น  az webapp up  หรือ GitHub Actions
-   ```
-   Startup command: `npm start`
-4. ตั้งค่า **Application settings** ของ App Service:
+3. **App Service (Linux, Node 20/22/24, แผน F1 ขึ้นไป)** — GitHub Actions (`.github/workflows/main_qctrackingtest.yml`) จะ build `frontend/dist` และแพ็กเฉพาะ production dependencies ของ `backend` ขึ้นไป deploy ให้อัตโนมัติ
+   - Startup command: `npm start`
+4. ตั้งค่า **Environment variables** ของ App Service:
 
    | Key | ค่า |
    |---|---|
    | `NODE_ENV` | `production` |
    | `JWT_SECRET` | สตริงสุ่มยาว ≥ 32 ตัวอักษร |
-   | `DB_PROVIDER` | `azure` |
-   | `AZURE_SQL_CONNECTION_STRING` | `Server=tcp:<server>.database.windows.net,1433;Database=<db>;User ID=...;Password=...;Encrypt=true;` |
-   | `STORAGE_PROVIDER` | `azure` |
+   | `AZURE_SQL_CONNECTION_STRING` | `Server=tcp:<server>.database.windows.net,1433;Database=<db>;User ID=...;Password=...;Encrypt=true;TrustServerCertificate=false;Connection Timeout=60;` |
    | `AZURE_STORAGE_CONNECTION_STRING` | จาก Storage account › Access keys (หรือใช้ Managed Identity: ตั้ง `AZURE_STORAGE_ACCOUNT` + มอบ role *Storage Blob Data Contributor*) |
    | `AZURE_STORAGE_CONTAINER` | `qcqa-photos` |
    | `INITIAL_DEVELOPER_ID` / `INITIAL_DEVELOPER_PASSWORD` | บัญชีผู้พัฒนาคนแรก (สร้างเมื่อฐานข้อมูลว่าง) |
    | `SEED_DEMO` | `false` |
 
 5. เข้าเว็บด้วยบัญชีผู้พัฒนา → เปลี่ยนรหัสผ่าน → แท็บ "ระบบ" จะแสดงสถานะการเชื่อมต่อ Azure SQL / Blob
-6. ย้ายข้อมูลจาก local (ถ้าต้องการ): ใช้ Azure Data Studio/SSMS import ตารางจาก SQLite และ `az storage blob upload-batch -d qcqa-photos -s backend/data/uploads` (ชื่อ key เหมือนกัน)
-
-ทดสอบกับ Azure จากเครื่อง dev ได้โดยใส่ค่าข้างต้นใน `backend/.env`
 
 ## โครงสร้างโปรเจกต์
 
