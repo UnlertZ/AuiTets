@@ -18,7 +18,7 @@ import { filesRouter } from './routes/files.js';
 import { systemRouter, metaRouter } from './routes/system.js';
 import { exportRouter } from './routes/export.js';
 
-export function createApp() {
+export function createApp({ ensureReady = async () => {}, getInitState = () => ({ ready: true, error: null }) } = {}) {
   const app = express();
   app.set('trust proxy', 1); // Azure App Service sits behind a proxy
   app.use(helmet({
@@ -37,10 +37,28 @@ export function createApp() {
   app.use(cookieParser());
 
   app.get('/api/health', async (_req, res) => {
+    const state = getInitState();
+    if (!state.ready) {
+      ensureReady().catch(() => {});
+      return res.status(503).json({
+        status: state.error ? 'degraded' : 'starting',
+        db: config.dbProvider,
+        storage: config.storageProvider,
+      });
+    }
     let dbOk = true; let storageOk = true;
     try { await db.get('SELECT 1 AS ok'); } catch { dbOk = false; }
     try { await storage.ping(); } catch { storageOk = false; }
     res.status(dbOk && storageOk ? 200 : 503).json({ status: dbOk && storageOk ? 'ok' : 'degraded', db: db.provider, storage: storage.provider });
+  });
+
+  app.use('/api', async (_req, res, next) => {
+    try {
+      await ensureReady();
+      next();
+    } catch {
+      res.status(503).json({ error: 'ระบบกำลังเริ่มต้นหรือเชื่อมต่อฐานข้อมูลไม่สำเร็จ กรุณารอสักครู่แล้วลองใหม่' });
+    }
   });
 
   app.use('/api/auth', authRouter);

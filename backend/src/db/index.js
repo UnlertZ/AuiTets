@@ -1,6 +1,4 @@
 import { config } from '../config.js';
-import { createSqliteDb } from './sqlite.js';
-import { createMssqlDb } from './mssql.js';
 
 // The rest of the app only uses this object. Switch provider via DB_PROVIDER.
 export let db;
@@ -19,9 +17,14 @@ export async function ensureSchema() {
 }
 
 export async function initDb() {
-  db = config.dbProvider === 'azure'
-    ? await createMssqlDb(config.azureSql)
-    : await createSqliteDb({ file: config.local.sqliteFile });
+  if (config.dbProvider === 'azure') {
+    const { createMssqlDb } = await import('./mssql.js');
+    db = await createMssqlDb(config.azureSql);
+  } else {
+    // Dynamic import so DB_PROVIDER=azure works on Node < 22.5 without loading node:sqlite.
+    const { createSqliteDb } = await import('./sqlite.js');
+    db = await createSqliteDb({ file: config.local.sqliteFile });
+  }
   await ensureSchema();
   return db;
 }

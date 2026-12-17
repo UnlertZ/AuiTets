@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import crypto from 'node:crypto';
-import { rateLimit } from 'express-rate-limit';
+import { rateLimit, ipKeyGenerator } from 'express-rate-limit';
 import { db } from '../db/index.js';
 import { storage } from '../storage/index.js';
 import { ah, HttpError, parse, now, z, optText, employeeIdSchema } from '../utils.js';
@@ -12,12 +12,21 @@ import { imageUpload, saveImage } from '../upload.js';
 export const authRouter = Router();
 export const profileRouter = Router();
 
+function normalizeIp(ip = '') {
+  const v4 = /^(\d{1,3}(?:\.\d{1,3}){3}):\d+$/.exec(ip);
+  if (v4) return v4[1];
+  const v6 = /^\[([^\]]+)\]:\d+$/.exec(ip);
+  return v6 ? v6[1] : ip;
+}
+
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 50,
   skipSuccessfulRequests: true,
   standardHeaders: true,
   legacyHeaders: false,
+  // Azure App Service X-Forwarded-For can include ":port" on client IPs.
+  keyGenerator: (req) => ipKeyGenerator(normalizeIp(req.ip || 'unknown')),
   message: { error: 'พยายามเข้าสู่ระบบบ่อยเกินไป กรุณารอสักครู่' },
 });
 

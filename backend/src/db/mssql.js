@@ -11,12 +11,37 @@ function toNamed(sqlText) {
   return sqlText.replace(/\?/g, () => `@p${i++}`);
 }
 
+const TRANSIENT_SQL_NUMBERS = new Set([40613, 40197, 40501, 49918, 49919, 49920]);
+const TRANSIENT_SQL_CODES = new Set(['ETIMEOUT', 'ESOCKET', 'ECONNRESET']);
+
+function isTransientSqlError(e) {
+  return TRANSIENT_SQL_NUMBERS.has(e?.number) || TRANSIENT_SQL_NUMBERS.has(e?.originalError?.number) || TRANSIENT_SQL_CODES.has(e?.code);
+}
+
+async function connectWithRetry(mssql, poolConfig, attempts = 4) {
+  for (let i = 1; i <= attempts; i++) {
+    const pool = new mssql.ConnectionPool(poolConfig);
+    try {
+      return await pool.connect();
+    } catch (e) {
+      await pool.close().catch(() => {});
+      if (i === attempts || !isTransientSqlError(e)) throw e;
+      const delayMs = i * 5000;
+      console.warn(`[db] Azure SQL not ready (attempt ${i}/${attempts}: ${e.message}); retrying in ${delayMs / 1000}s...`);
+      await new Promise((r) => setTimeout(r, delayMs));
+    }
+  }
+}
+
 export async function createMssqlDb(cfg) {
   const mssql = (await import('mssql')).default;
 
   let poolConfig;
   if (cfg.connectionString) {
-    poolConfig = cfg.connectionString;
+    // Give Azure SQL Serverless (Free Offer) enough time to wake from auto-pause unless explicitly configured.
+    poolConfig = /connect(ion)?\s*timeout\s*=/i.test(cfg.connectionString)
+      ? cfg.connectionString
+      : `${cfg.connectionString.replace(/;+$/, '')};Connection Timeout=60;`;
   } else {
     if (!cfg.server || !cfg.database) {
       throw new Error('Azure SQL: set AZURE_SQL_CONNECTION_STRING or AZURE_SQL_SERVER + AZURE_SQL_DATABASE (+ USER/PASSWORD)');
@@ -26,11 +51,13 @@ export async function createMssqlDb(cfg) {
       database: cfg.database,
       user: cfg.user,
       password: cfg.password,
+      connectionTimeout: 60000,
+      requestTimeout: 60000,
       options: { encrypt: cfg.encrypt, trustServerCertificate: false },
       pool: { max: 10, min: 0, idleTimeoutMillis: 30000 },
     };
   }
-  const pool = await new mssql.ConnectionPool(poolConfig).connect();
+  const pool = await connectWithRetry(mssql, poolConfig);
 
   const bind = (req, params) => {
     params.forEach((p, i) => req.input(`p${i}`, p === undefined ? null : p));

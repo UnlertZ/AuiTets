@@ -12,7 +12,13 @@ const plain = (row) => (row ? { ...row } : undefined);
 export async function createSqliteDb({ file }) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const raw = new DatabaseSync(file);
-  raw.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+  // Azure Files / SMB mounts do not always support WAL locking; fall back to DELETE mode if needed.
+  try {
+    raw.exec('PRAGMA journal_mode = WAL;');
+  } catch {
+    raw.exec('PRAGMA journal_mode = DELETE;');
+  }
+  raw.exec('PRAGMA foreign_keys = ON;');
 
   return {
     provider: 'local',
